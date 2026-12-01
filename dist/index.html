@@ -235,6 +235,11 @@ pre { white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospac
 #player.strength .reps-input { padding: 4px 10px; }
 .log-row > span:last-child { display: flex; align-items: center; flex: none; }
 .log-row > span:first-child { min-width: 0; }
+
+/* reps box: prefilled with the target, − / + to adjust */
+.reps-adj { display: flex; align-items: center; gap: 4px; }
+.reps-adj input { min-width: 0; flex: 1 1 auto; text-align: center; }
+.reps-adj .adj { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); font-size: 20px; font-weight: 700; line-height: 1; padding: 0; }
 </style>
 </head>
 <body>
@@ -324,8 +329,8 @@ pre { white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospac
     <div class="slot" id="notesPlayer"></div>
 
     <div class="reps-panel" id="repsPanel" hidden>
-      <label class="reps-input"><span>Reps done <em>(optional)</em></span>
-        <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="999" id="repsInput" placeholder="–"></label>
+      <div class="reps-input"><span>Reps done <em>(− if short)</em></span>
+        <span class="reps-adj"><button type="button" class="adj" id="repsMinus" aria-label="One rep less">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="999" id="repsInput" placeholder="–" aria-label="Reps done"><button type="button" class="adj" id="repsPlus" aria-label="One rep more">+</button></span></div>
       <label class="reps-input rir" id="rirWrap" hidden><span>RIR <em>(opt.)</em></span>
         <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="9" id="rirInput" placeholder="–" aria-label="Reps in reserve (optional)"></label>
       <button class="done-btn" id="btnDone">Done <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -682,8 +687,10 @@ window.COACH_SESSIONS = {
    * Phase 1 strength programme (see the plan: Mon/Thu upper, Tue/Sat lower + core). `strength: true` sessions are expanded by
    * app.js (strengthBlocks) into: a ~3 min warm-up (march, arm circles, one light round of the Level circuit) + supersets.
    *   pairs[]: { id, title, rest (s after each set of the pair), sets: {dec, jan, feb}, ex: [ exercise, ... ] }  (1-2 exercises)
-   *   exercise: { id, reps: '6-12' | { dec, jan, feb }, est (s per set), figure, ladder: [{ name, cue, figure? }, ...] (easy -> hard;
-   *               the rung is kept in localStorage 'coach.var.<id>' and moves up when every set reaches the top of the range),
+   *   exercise: { id, reps: 12 | { dec, jan, feb } (ONE fixed target per set, shown as 'Do 12'; auto-logged when a set is marked
+   *               done, he only adjusts it down if he fell short), per: 'leg' (optional, shown as '10 / leg'), est (s per set), figure,
+   *               ladder: [{ name, cue, figure? }, ...] (easy -> hard; the rung is kept in localStorage 'coach.var.<id>' and moves up
+   *               when every set hits the target AND RIR 1+ was logged on every set; Easier/Harder on the overview override it),
    *               prog (progression step shown under the cue) }   or timed: { id, seconds: { dec, jan, feb }, log: 'time', ... }
    * Month (Africa/Nairobi): Nov-Dec = dec, Jan = jan, Feb on = feb; ?m=dec|jan|feb overrides. ?short=1 = 'Short day' (top 3 moves).
    */
@@ -694,29 +701,29 @@ window.COACH_SESSIONS = {
     foot: 'Pairs: do one set of each move back to back, then rest. Leave 1–2 reps in reserve (RIR) on every set.',
     pairs: [
       { id: 'A', title: 'Push-up and row', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'pushup', reps: '6–12', est: 50, figure: 'pushup',
+        { id: 'pushup', reps: 12, est: 50, figure: 'pushup',
           ladder: [
             { name: 'Incline push-ups', cue: 'Hands on a chair or sofa edge, body in one line, lower your chest slowly.' },
             { name: 'Floor push-ups', cue: 'Head to heels in one line, elbows about 45° from your body.' },
             { name: 'Decline push-ups', cue: 'Feet on a chair, hands on the floor, belly tight.' },
             { name: 'Archer / forward-lean push-ups', cue: 'Lean forward over the hands, or shift to one arm each rep.' } ],
           prog: 'Move up when every set hits 12 clean with 1–2 reps left.' },
-        { id: 'row', reps: '8–12', est: 50, figure: 'row',
+        { id: 'row', reps: 12, est: 50, figure: 'row',
           ladder: [
             { name: 'Table rows (knees bent)', cue: 'Lie under a sturdy table, pull your chest to the edge, squeeze the shoulder blades.' },
             { name: 'Backpack bent-over rows', cue: 'Hinge forward, flat back, pull a loaded backpack to your belly. No table? Do these.' } ],
           prog: 'Move up at 12 clean reps on every set: straighten the legs, then add backpack load.' } ] },
       { id: 'B', title: 'Pike push-up and curl', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'pike', reps: '6–10', est: 50, figure: 'pike',
+        { id: 'pike', reps: 10, est: 50, figure: 'pike',
           ladder: [
             { name: 'Pike push-ups', cue: 'Hips high, lower your head toward the floor between your hands. Your shoulder builder.' },
             { name: 'Feet-elevated pike push-ups', cue: 'Feet on a chair or bed, hips high, head between your hands.' } ],
           prog: 'Elevate the feet when 10 reps get easy.' },
-        { id: 'curl', reps: '8–12', est: 45, figure: 'curl',
+        { id: 'curl', reps: 12, est: 45, figure: 'curl',
           ladder: [ { name: 'Backpack curls', cue: 'Stand tall, elbows pinned to your sides, curl the bag. No swinging.' } ],
           prog: 'Add books to the backpack when all sets reach 12.' } ] },
       { id: 'C', title: 'Dips and plank', rest: 75, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'dip', reps: '8–12', est: 45, figure: 'dips',
+        { id: 'dip', reps: 12, est: 45, figure: 'dips',
           ladder: [
             { name: 'Chair dips', cue: 'Hands on a stable chair, feet out, lower until the elbows are about 90°. Shoulders sore? Do close-grip push-ups instead.' },
             { name: 'Chair dips (feet out, legs straight)', cue: 'Legs straight and further out, elbows about 90°, no shoulder pain.' } ],
@@ -734,28 +741,28 @@ window.COACH_SESSIONS = {
     foot: 'Pairs: do one set of each move back to back, then rest. Leave 1–2 reps in reserve (RIR) on every set.',
     pairs: [
       { id: 'A', title: 'Squat and glute bridge', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'squat', reps: '8–12', est: 50, figure: 'squat',
+        { id: 'squat', reps: 12, est: 50, figure: 'squat',
           ladder: [
             { name: 'Bodyweight squats', cue: 'Sit back, chest up, heels down.' },
             { name: 'Backpack squats', cue: 'Backpack on your shoulders or held in front. Sit back, chest up, heels down.' } ],
           prog: 'Add a backpack when 12 reps are easy on every set.' },
-        { id: 'bridge', reps: '8–12', est: 45, figure: 'bridge',
+        { id: 'bridge', reps: 12, est: 45, figure: 'bridge',
           ladder: [
             { name: 'Glute bridges', cue: 'Heels down, squeeze at the top for a second.' },
             { name: 'Sofa hip thrusts', cue: 'Shoulders on the sofa, drive the hips up, squeeze at the top.' },
             { name: 'Backpack hip thrusts', cue: 'Backpack on your hips, shoulders on the sofa, squeeze at the top.' } ],
           prog: 'Move up at 12 clean reps on every set.' } ] },
       { id: 'B', title: 'Lunge and rollout', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'lunge', reps: '8–10 / leg', est: 60, figure: 'lunge',
+        { id: 'lunge', reps: 10, per: 'leg', est: 60, figure: 'lunge',
           ladder: [
             { name: 'Reverse lunges', cue: 'Step back, front knee over the ankle. Count both legs as one set.' },
             { name: 'Backpack reverse lunges', cue: 'Hold the backpack at your chest, step back, front knee over the ankle.' } ],
           prog: 'Hold a backpack once 10 reps per leg are easy.' },
-        { id: 'rollout', reps: { dec: '8', jan: '8–10', feb: '8–10' }, est: 45, figure: 'rollout',
+        { id: 'rollout', reps: { dec: 8, jan: 10, feb: 10 }, est: 45, figure: 'rollout',
           ladder: [ { name: 'Ab-wheel kneeling rollouts', cue: 'Roll out only as far as the lower back stays flat, then pull back. Stop if it hurts.' } ],
           prog: 'Lengthen the range a little over the months; never chase distance.' } ] },
       { id: 'C', title: 'Leg raises and hollow hold', rest: 75, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'legraise', reps: '8–12', est: 45, figure: 'legraise',
+        { id: 'legraise', reps: 12, est: 45, figure: 'legraise',
           ladder: [ { name: 'Lying leg raises', cue: 'Lower back pressed into the floor. Bend the knees if the back peels up.' } ],
           prog: 'Straighten the legs as they get easier.' },
         { id: 'hollow', seconds: { dec: 20, jan: 30, feb: 40 }, log: 'time', figure: 'hollow',
@@ -1213,6 +1220,10 @@ window.Figures = (function () {
   function monthKeyNow() { var n = nairobiNow(); return n.month === 1 ? 'jan' : n.month >= 2 && n.month <= 6 ? 'feb' : 'dec'; }
   function sessionForDay(day) { return { mon: 'upper', thu: 'upper', tue: 'lower', sat: 'lower', wed: 'easy', fri: 'easy', sun: 'rest' }[day] || 'upper'; }
   function topReps(r) { var m = String(r).match(/\d+/g); return m ? parseInt(m[m.length - 1], 10) : 0; }
+  /* ONE fixed rep target per set (no ranges). Single place to hook progressive overload later, e.g. +1-2 once every set hit it:
+     return base + (LS.get('tgt.' + e.id, 0) | 0). Not built yet on purpose. */
+  function repTarget(e, month) { return topReps(byMonth(e.reps, month)); }
+  function repText(n, per) { return per ? n + ' / ' + per : String(n); }
   function ladderIdx(ex) { var i = LS.get('var.' + ex.id, 0) | 0; return Math.max(0, Math.min(ex.ladder.length - 1, i)); }
   function byMonth(v, month) { return v && typeof v === 'object' ? (v[month] != null ? v[month] : v.dec) : v; }
   function strengthLast(key) { return LS.get('last.' + key, null); }
@@ -1249,7 +1260,7 @@ window.Figures = (function () {
           var v = e.ladder[ladderIdx(e)], rec = last && last.ex && last.ex[e.id];
           var o = { name: v.name, figure: v.figure || e.figure, instruction: v.cue, progress: e.prog, exKey: e.id, last: rec ? fmtLast(rec) : '', ladder: e.ladder.length > 1 };
           if (e.seconds) { o.seconds = byMonth(e.seconds, month); o.log = 'time'; o.targetText = o.seconds + ' s'; }
-          else { o.reps = byMonth(e.reps, month); o.est = e.est || 45; o.top = topReps(o.reps); }
+          else { o.top = repTarget(e, month); o.per = e.per || ''; o.reps = repText(o.top, o.per); o.est = e.est || 45; }
           return o;
         })
       });
@@ -1375,10 +1386,10 @@ window.Figures = (function () {
             b.exercises.forEach(function (ex, xi) {
               var pre = (xi === 0 ? (b.sectionSay && b.section !== lastSection ? (lastSection = b.section, b.sectionSay + '. ') : sectionIntro(b)) + RW + ' ' + r + ' of ' + b.rounds + '. ' : '');
               var base = { name: ex.name, figure: ex.figure, anim: 'figure', instruction: ex.instruction, round: r, rounds: b.rounds, roundWord: RW, logKey: 'r' + r + ':' + ex.name };
-              if (b.strength) { base.progress = ex.progress; base.last = ex.last; base.exKey = ex.exKey; base.top = ex.top; base.strength = true; base.pairSize = b.exercises.length; }
+              if (b.strength) { base.progress = ex.progress; base.last = ex.last; base.exKey = ex.exKey; base.top = ex.top; base.per = ex.per; base.strength = true; base.pairSize = b.exercises.length; }
               if (ex.reps) {
                 base.kind = 'reps'; base.target = ex.reps; base.est = ex.est || 40; base.log = 'reps';
-                base.say = pre + ex.name + '. ' + spoken(ex.reps) + ' reps. ' + (ex.say && r === 1 ? ex.say + ' ' : '') + 'Tap done when finished.';
+                base.say = pre + ex.name + '. ' + (b.strength ? 'Do ' + ex.top + ' reps' + (ex.per ? ' each ' + ex.per : '') : spoken(ex.reps) + ' reps') + '. ' + (ex.say && r === 1 ? ex.say + ' ' : '') + 'Tap done when finished.';
               } else {
                 base.kind = 'timed'; base.log = ex.log || null;
                 base.phases = [
@@ -1509,7 +1520,7 @@ window.Figures = (function () {
     if (!s) return 'Finish';
     var bits = [s.name];
     if (s.sets > 1) bits.push('Set ' + s.set + ' of ' + s.sets);
-    if (s.kind === 'reps') bits.push(s.target + ' reps');
+    if (s.kind === 'reps') bits.push(s.strength ? 'Do ' + s.target : s.target + ' reps');
     else if (s.strength && s.log === 'time') bits.push(s.phases[s.phases.length - 1].dur + ' s hold');
     else bits.push(fmt(s.dur));
     return bits.join(' · ');
@@ -1570,7 +1581,9 @@ window.Figures = (function () {
       Sound.play('start');
       Voice.say(step.say, true);
       var lg = st.logs[step.logKey];
-      $('repsInput').value = lg && lg.value !== '' && lg.value != null ? lg.value : '';
+      // prefilled with the fixed target (auto-logged on Done); he only taps − if he fell short
+      $('repsInput').value = lg && lg.value !== '' && lg.value != null ? lg.value : (step.top || '');
+      st.repsEdited = false;
       $('rirInput').value = lg && lg.rir !== '' && lg.rir != null ? lg.rir : '';
     } else enterPhase();
   }
@@ -1592,10 +1605,20 @@ window.Figures = (function () {
     }
     if (natural) st.completed[step.index] = true;
   }
-  function saveReps(step) {
+  /* done = the set was marked Done: the value is what's in the box (prefilled with the target, or his edit; empty -> target).
+     Leaving without Done (skip / back) only records a number he typed himself, never the auto target. */
+  function saveReps(step, done) {
     var v = $('repsInput').value.trim(), rv = $('rirInput').value.trim();
-    var prev = st.logs[step.logKey];
-    if (v !== '' || !prev) st.logs[step.logKey] = { name: step.name, round: step.round, value: v === '' ? '' : Math.max(0, parseInt(v, 10) || 0), unit: 'reps', exKey: step.exKey, rir: step.strength && rv !== '' ? Math.min(9, Math.max(0, parseInt(rv, 10) || 0)) : '' };
+    var prev = st.logs[step.logKey], rir = step.strength && rv !== '' ? Math.min(9, Math.max(0, parseInt(rv, 10) || 0)) : '', val;
+    if (done || st.repsEdited) val = v === '' ? (done && step.top ? step.top : '') : Math.max(0, parseInt(v, 10) || 0);
+    else if (prev) { prev.rir = rir; return; }
+    else val = '';
+    st.logs[step.logKey] = { name: step.name, round: step.round, value: val, unit: 'reps', exKey: step.exKey, rir: rir, target: step.top || '' };
+  }
+  function bumpReps(d) {
+    var inp = $('repsInput'), n = parseInt(inp.value, 10);
+    if (isNaN(n)) n = cur() && cur().top || 0;
+    inp.value = Math.max(0, Math.min(999, n + d)); st.repsEdited = true;
   }
   function completeStep() {
     var step = cur();
@@ -1666,14 +1689,15 @@ window.Figures = (function () {
     Track.complete();
   }
 
-  /* strength: a move goes up its ladder when every set reached the top of the range (and RIR, if logged, was 1+) */
+  /* strength: a move goes up its ladder when every set hit the target AND RIR 1+ was logged on every set. Reps auto-fill with the
+     target, so hitting it alone isn't proof the move got easy; the RIR he types (reps left in the tank) is the 'move up' signal. */
   function ladderBumps() {
     var S = SESSIONS[st.key], out = [], seen = {};
     st.steps.forEach(function (s) {
       if (!s.strength || s.kind !== 'reps' || seen[s.exKey]) return;
       seen[s.exKey] = true;
       var sets = st.steps.filter(function (x) { return x.exKey === s.exKey && x.kind === 'reps'; });
-      var ok = sets.every(function (x) { var lg = st.logs[x.logKey]; return lg && lg.value !== '' && lg.value >= x.top && (lg.rir === '' || lg.rir == null || lg.rir >= 1); });
+      var ok = sets.every(function (x) { var lg = st.logs[x.logKey]; return lg && lg.value !== '' && lg.value >= x.top && lg.rir !== '' && lg.rir != null && lg.rir >= 1; });
       if (!ok) return;
       S.pairs.forEach(function (pr) { pr.ex.forEach(function (e) {
         if (e.id !== s.exKey) return;
@@ -1714,7 +1738,7 @@ window.Figures = (function () {
     if (ph && ph.reps) bits.push((ph.repWord || 'Rep') + ' ' + ph.rep + ' of ' + ph.reps);
     else if (step.sets && ph && ph.type === 'ready') { var rr = step.phases[1] && step.phases[1].reps; if (rr) bits.push(rr + ' reps'); }
     if (ph && ph.side) bits.push(ph.side === 'left' ? 'Left side' : 'Right side');
-    if (step.kind === 'reps') bits.push('Target ' + step.target);
+    if (step.kind === 'reps') bits.push((step.strength ? 'Do ' : 'Target ') + step.target);
     if (step.prompt) bits.push('Prompt ' + step.prompt + ' of ' + step.prompts);
     if (step.settle) bits.push('Eyes off the screen');
     if (step.isRest && !step.isTransition && step.round) bits.push((step.roundWord || 'Round') + ' ' + step.round + ' of ' + step.rounds);
@@ -2027,7 +2051,7 @@ window.Figures = (function () {
       }
       list.appendChild(li);
     });
-    var tipTxt = S.strength ? MONTH_NOTES[st.month || monthKeyNow()] + ' Rest 60–90 s after each set of a pair; log reps (RIR = reps you had left, optional).' : S.tip;
+    var tipTxt = S.strength ? MONTH_NOTES[st.month || monthKeyNow()] + ' Rest 60–90 s after each set of a pair. Each set has one target (Do 12): tap Done and it logs the target; tap − first if you fell short. RIR = reps you had left (optional).' : S.tip;
     $('ovTip').hidden = !tipTxt;
     if (tipTxt) $('ovTip').textContent = tipTxt;
     $('btnStart').hidden = !!S.noPlay;
@@ -2158,7 +2182,7 @@ window.Figures = (function () {
     $('dTime').textContent = S.title + ' · ' + fmt(st.realSec) + ' total' + (sr ? ' · 🔥 ' + sr.count + '-day streak' : '');
     var lr = S.levelByDone ? st.levelRes : null, ex = $('dExtra');
     ex.hidden = !lr && !(S.strength);
-    if (S.strength) ex.textContent = (st.short ? 'Short day · ' : '') + (st.bumped && st.bumped.length ? '⬆ Move up next time: ' + st.bumped.join(', ') : 'Keep the same moves next time; move up when every set hits the top of the range.');
+    if (S.strength) ex.textContent = (st.short ? 'Short day · ' : '') + (st.bumped && st.bumped.length ? '⬆ Move up next time: ' + st.bumped.join(', ') : 'Keep the same moves next time; move up when every set hits the target with RIR 1+ logged.');
     if (lr) {
       var line = 'Workout #' + lr.count + ' · Level ' + lr.played;
       if (lr.after > lr.before) line += ' · 🎉 Level up! Next time: Level ' + lr.after + ' (~' + Math.round(build(st.key, lr.after).total / 60) + ' min)';
@@ -2187,7 +2211,7 @@ window.Figures = (function () {
         inp.addEventListener('input', function () {
           var v = inp.value.trim();
           var old = st.logs[s.logKey] || {};
-          st.logs[s.logKey] = { name: s.name, round: s.round, value: v === '' ? '' : Math.max(0, parseInt(v, 10) || 0), unit: s.log === 'time' ? 's' : 'reps', exKey: s.exKey, rir: old.rir == null ? '' : old.rir };
+          st.logs[s.logKey] = { name: s.name, round: s.round, value: v === '' ? '' : Math.max(0, parseInt(v, 10) || 0), unit: s.log === 'time' ? 's' : 'reps', exKey: s.exKey, rir: old.rir == null ? '' : old.rir, target: s.top || '' };
           updateSummary();
         });
         var unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = s.log === 'time' ? 'sec' : 'reps';
@@ -2197,7 +2221,7 @@ window.Figures = (function () {
           ri.setAttribute('aria-label', 'RIR for ' + s.name);
           var l0 = st.logs[s.logKey]; ri.value = l0 && l0.rir !== '' && l0.rir != null ? l0.rir : '';
           ri.addEventListener('input', function () {
-            var o = st.logs[s.logKey] || { name: s.name, round: s.round, value: '', unit: 'reps', exKey: s.exKey };
+            var o = st.logs[s.logKey] || { name: s.name, round: s.round, value: '', unit: 'reps', exKey: s.exKey, target: s.top || '' };
             var rv = ri.value.trim(); o.rir = rv === '' ? '' : Math.min(9, Math.max(0, parseInt(rv, 10) || 0)); st.logs[s.logKey] = o; updateSummary();
           });
           right.appendChild(ri);
@@ -2273,13 +2297,16 @@ window.Figures = (function () {
   });
   on('btnDone', 'click', function () {
     var step = cur(); if (!step || step.kind !== 'reps') return;
-    saveReps(step); st.completed[step.index] = true;
+    saveReps(step, true); st.completed[step.index] = true;
     $('repsInput').blur();
     Sound.play('set');
     if (!st.running) resume();
     if (st.i + 1 >= st.steps.length) finish(); else goTo(st.i + 1);
   });
   on('repsInput', 'keydown', function (e) { if (e.key === 'Enter') $('btnDone').click(); });
+  on('repsInput', 'input', function () { st.repsEdited = true; });
+  on('repsMinus', 'click', function () { bumpReps(-1); });
+  on('repsPlus', 'click', function () { bumpReps(1); });
   on('btnSkipGroup', 'click', function () {
     var g = cur().optional, j = st.i;
     while (j < st.steps.length && st.steps[j].optional === g) j++;
@@ -2350,7 +2377,7 @@ window.Figures = (function () {
       var done = real.filter(function (s) { return st.completed[s.index]; }).length;
       var now = Date.now(), summary = '';
       try { summary = summaryText(); } catch (e) {}
-      var logs = Object.keys(st.logs).map(function (k) { var l = st.logs[k]; return { ex: l.exKey || l.name, name: l.name, round: l.round, value: l.value, unit: l.unit, rir: l.rir }; });
+      var logs = Object.keys(st.logs).map(function (k) { var l = st.logs[k]; var o = { ex: l.exKey || l.name, name: l.name, round: l.round, value: l.value, unit: l.unit, rir: l.rir }; if (l.target) o.target = l.target; return o; });
       var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
       var runId = st.runId || (st.runId = Track.uuid());
       return {

@@ -100,8 +100,8 @@
     <div class="slot" id="notesPlayer"></div>
 
     <div class="reps-panel" id="repsPanel" hidden>
-      <label class="reps-input"><span>Reps done <em>(optional)</em></span>
-        <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="999" id="repsInput" placeholder="–"></label>
+      <div class="reps-input"><span>Reps done <em>(− if short)</em></span>
+        <span class="reps-adj"><button type="button" class="adj" id="repsMinus" aria-label="One rep less">−</button><input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="999" id="repsInput" placeholder="–" aria-label="Reps done"><button type="button" class="adj" id="repsPlus" aria-label="One rep more">+</button></span></div>
       <label class="reps-input rir" id="rirWrap" hidden><span>RIR <em>(opt.)</em></span>
         <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="9" id="rirInput" placeholder="–" aria-label="Reps in reserve (optional)"></label>
       <button class="done-btn" id="btnDone">Done <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

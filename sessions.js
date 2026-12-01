@@ -298,8 +298,10 @@ window.COACH_SESSIONS = {
    * Phase 1 strength programme (see the plan: Mon/Thu upper, Tue/Sat lower + core). `strength: true` sessions are expanded by
    * app.js (strengthBlocks) into: a ~3 min warm-up (march, arm circles, one light round of the Level circuit) + supersets.
    *   pairs[]: { id, title, rest (s after each set of the pair), sets: {dec, jan, feb}, ex: [ exercise, ... ] }  (1-2 exercises)
-   *   exercise: { id, reps: '6-12' | { dec, jan, feb }, est (s per set), figure, ladder: [{ name, cue, figure? }, ...] (easy -> hard;
-   *               the rung is kept in localStorage 'coach.var.<id>' and moves up when every set reaches the top of the range),
+   *   exercise: { id, reps: 12 | { dec, jan, feb } (ONE fixed target per set, shown as 'Do 12'; auto-logged when a set is marked
+   *               done, he only adjusts it down if he fell short), per: 'leg' (optional, shown as '10 / leg'), est (s per set), figure,
+   *               ladder: [{ name, cue, figure? }, ...] (easy -> hard; the rung is kept in localStorage 'coach.var.<id>' and moves up
+   *               when every set hits the target AND RIR 1+ was logged on every set; Easier/Harder on the overview override it),
    *               prog (progression step shown under the cue) }   or timed: { id, seconds: { dec, jan, feb }, log: 'time', ... }
    * Month (Africa/Nairobi): Nov-Dec = dec, Jan = jan, Feb on = feb; ?m=dec|jan|feb overrides. ?short=1 = 'Short day' (top 3 moves).
    */
@@ -310,29 +312,29 @@ window.COACH_SESSIONS = {
     foot: 'Pairs: do one set of each move back to back, then rest. Leave 1–2 reps in reserve (RIR) on every set.',
     pairs: [
       { id: 'A', title: 'Push-up and row', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'pushup', reps: '6–12', est: 50, figure: 'pushup',
+        { id: 'pushup', reps: 12, est: 50, figure: 'pushup',
           ladder: [
             { name: 'Incline push-ups', cue: 'Hands on a chair or sofa edge, body in one line, lower your chest slowly.' },
             { name: 'Floor push-ups', cue: 'Head to heels in one line, elbows about 45° from your body.' },
             { name: 'Decline push-ups', cue: 'Feet on a chair, hands on the floor, belly tight.' },
             { name: 'Archer / forward-lean push-ups', cue: 'Lean forward over the hands, or shift to one arm each rep.' } ],
           prog: 'Move up when every set hits 12 clean with 1–2 reps left.' },
-        { id: 'row', reps: '8–12', est: 50, figure: 'row',
+        { id: 'row', reps: 12, est: 50, figure: 'row',
           ladder: [
             { name: 'Table rows (knees bent)', cue: 'Lie under a sturdy table, pull your chest to the edge, squeeze the shoulder blades.' },
             { name: 'Backpack bent-over rows', cue: 'Hinge forward, flat back, pull a loaded backpack to your belly. No table? Do these.' } ],
           prog: 'Move up at 12 clean reps on every set: straighten the legs, then add backpack load.' } ] },
       { id: 'B', title: 'Pike push-up and curl', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'pike', reps: '6–10', est: 50, figure: 'pike',
+        { id: 'pike', reps: 10, est: 50, figure: 'pike',
           ladder: [
             { name: 'Pike push-ups', cue: 'Hips high, lower your head toward the floor between your hands. Your shoulder builder.' },
             { name: 'Feet-elevated pike push-ups', cue: 'Feet on a chair or bed, hips high, head between your hands.' } ],
           prog: 'Elevate the feet when 10 reps get easy.' },
-        { id: 'curl', reps: '8–12', est: 45, figure: 'curl',
+        { id: 'curl', reps: 12, est: 45, figure: 'curl',
           ladder: [ { name: 'Backpack curls', cue: 'Stand tall, elbows pinned to your sides, curl the bag. No swinging.' } ],
           prog: 'Add books to the backpack when all sets reach 12.' } ] },
       { id: 'C', title: 'Dips and plank', rest: 75, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'dip', reps: '8–12', est: 45, figure: 'dips',
+        { id: 'dip', reps: 12, est: 45, figure: 'dips',
           ladder: [
             { name: 'Chair dips', cue: 'Hands on a stable chair, feet out, lower until the elbows are about 90°. Shoulders sore? Do close-grip push-ups instead.' },
             { name: 'Chair dips (feet out, legs straight)', cue: 'Legs straight and further out, elbows about 90°, no shoulder pain.' } ],
@@ -350,28 +352,28 @@ window.COACH_SESSIONS = {
     foot: 'Pairs: do one set of each move back to back, then rest. Leave 1–2 reps in reserve (RIR) on every set.',
     pairs: [
       { id: 'A', title: 'Squat and glute bridge', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'squat', reps: '8–12', est: 50, figure: 'squat',
+        { id: 'squat', reps: 12, est: 50, figure: 'squat',
           ladder: [
             { name: 'Bodyweight squats', cue: 'Sit back, chest up, heels down.' },
             { name: 'Backpack squats', cue: 'Backpack on your shoulders or held in front. Sit back, chest up, heels down.' } ],
           prog: 'Add a backpack when 12 reps are easy on every set.' },
-        { id: 'bridge', reps: '8–12', est: 45, figure: 'bridge',
+        { id: 'bridge', reps: 12, est: 45, figure: 'bridge',
           ladder: [
             { name: 'Glute bridges', cue: 'Heels down, squeeze at the top for a second.' },
             { name: 'Sofa hip thrusts', cue: 'Shoulders on the sofa, drive the hips up, squeeze at the top.' },
             { name: 'Backpack hip thrusts', cue: 'Backpack on your hips, shoulders on the sofa, squeeze at the top.' } ],
           prog: 'Move up at 12 clean reps on every set.' } ] },
       { id: 'B', title: 'Lunge and rollout', rest: 90, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'lunge', reps: '8–10 / leg', est: 60, figure: 'lunge',
+        { id: 'lunge', reps: 10, per: 'leg', est: 60, figure: 'lunge',
           ladder: [
             { name: 'Reverse lunges', cue: 'Step back, front knee over the ankle. Count both legs as one set.' },
             { name: 'Backpack reverse lunges', cue: 'Hold the backpack at your chest, step back, front knee over the ankle.' } ],
           prog: 'Hold a backpack once 10 reps per leg are easy.' },
-        { id: 'rollout', reps: { dec: '8', jan: '8–10', feb: '8–10' }, est: 45, figure: 'rollout',
+        { id: 'rollout', reps: { dec: 8, jan: 10, feb: 10 }, est: 45, figure: 'rollout',
           ladder: [ { name: 'Ab-wheel kneeling rollouts', cue: 'Roll out only as far as the lower back stays flat, then pull back. Stop if it hurts.' } ],
           prog: 'Lengthen the range a little over the months; never chase distance.' } ] },
       { id: 'C', title: 'Leg raises and hollow hold', rest: 75, sets: { dec: 3, jan: 3, feb: 3 }, ex: [
-        { id: 'legraise', reps: '8–12', est: 45, figure: 'legraise',
+        { id: 'legraise', reps: 12, est: 45, figure: 'legraise',
           ladder: [ { name: 'Lying leg raises', cue: 'Lower back pressed into the floor. Bend the knees if the back peels up.' } ],
           prog: 'Straighten the legs as they get easier.' },
         { id: 'hollow', seconds: { dec: 20, jan: 30, feb: 40 }, log: 'time', figure: 'hollow',

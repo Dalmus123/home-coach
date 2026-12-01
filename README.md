@@ -26,9 +26,12 @@ Static, dependency-free guided workout player (HTML/CSS/JS, no build step, no CD
 - `?s=upper` / `?s=lower`: **Phase 1 strength sessions, about 30 minutes** (Mon & Thu upper, Tue & Sat lower + core). Each opens with a ~3 min
   warm-up (march, arm circles, one light round of the Level circuit at your workout level, capped at level 3), then three supersets (pairs),
   3 sets each, 60-90 s rest after every set of a pair: upper = push-up + row, pike push-up + backpack curl, chair dips + plank; lower = squat + glute bridge,
-  reverse lunge + ab-wheel rollout, leg raise + hollow hold. Each move shows its target sets x reps, a cue and a progression step; log reps per set
-  (and RIR, reps in reserve, optional). Moves climb a ladder (e.g. incline -> floor -> decline -> archer push-ups): when every set reaches the top of the
-  range (and RIR is 1+ if logged) the next session starts one rung up; "Easier / Harder" buttons on the overview override it (`coach.var.<move>`).
+  reverse lunge + ab-wheel rollout, leg raise + hollow hold. Each move shows ONE fixed target per set ("Do 12", "Do 10 / leg"; no ranges), a cue and a progression step.
+  The reps box is prefilled with the target and tapping Done logs it automatically; tap − (or type) first only if you fell short. Skipping a set
+  without Done logs nothing for it. RIR (reps in reserve) stays optional. Targets: upper push-up 12, row 12, pike 10, curl 12, dip 12; lower squat 12,
+  glute bridge 12, reverse lunge 10 / leg, rollout 8 (Dec; 10 Jan/Feb), leg raise 12. `repTarget()` in `app.js` is the hook for progressive overload
+  later. Moves climb a ladder (e.g. incline -> floor -> decline -> archer push-ups): when every set hits the target AND RIR 1+ was logged on every set
+  the next session starts one rung up; "Easier / Harder" buttons on the overview override it (`coach.var.<move>`).
   "Last time" per move is kept in `coach.last.<session>` and shown on the overview and in the player. The month (Africa/Nairobi: Nov-Dec, Jan, Feb+) sets
   hold times and rollout reps; `?m=dec|jan|feb` overrides. Finish screen: edit numbers, then Copy summary. The plan source is `sessions.js` (`pairs`).
   Hidden **short day** (about 15 min, the top 3 moves, 2-3 sets): add `&short=1`, e.g. `?s=upper&short=1`. There is deliberately no toggle in the UI.

@@ -200,6 +200,10 @@
   function monthKeyNow() { var n = nairobiNow(); return n.month === 1 ? 'jan' : n.month >= 2 && n.month <= 6 ? 'feb' : 'dec'; }
   function sessionForDay(day) { return { mon: 'upper', thu: 'upper', tue: 'lower', sat: 'lower', wed: 'easy', fri: 'easy', sun: 'rest' }[day] || 'upper'; }
   function topReps(r) { var m = String(r).match(/\d+/g); return m ? parseInt(m[m.length - 1], 10) : 0; }
+  /* ONE fixed rep target per set (no ranges). Single place to hook progressive overload later, e.g. +1-2 once every set hit it:
+     return base + (LS.get('tgt.' + e.id, 0) | 0). Not built yet on purpose. */
+  function repTarget(e, month) { return topReps(byMonth(e.reps, month)); }
+  function repText(n, per) { return per ? n + ' / ' + per : String(n); }
   function ladderIdx(ex) { var i = LS.get('var.' + ex.id, 0) | 0; return Math.max(0, Math.min(ex.ladder.length - 1, i)); }
   function byMonth(v, month) { return v && typeof v === 'object' ? (v[month] != null ? v[month] : v.dec) : v; }
   function strengthLast(key) { return LS.get('last.' + key, null); }
@@ -236,7 +240,7 @@
           var v = e.ladder[ladderIdx(e)], rec = last && last.ex && last.ex[e.id];
           var o = { name: v.name, figure: v.figure || e.figure, instruction: v.cue, progress: e.prog, exKey: e.id, last: rec ? fmtLast(rec) : '', ladder: e.ladder.length > 1 };
           if (e.seconds) { o.seconds = byMonth(e.seconds, month); o.log = 'time'; o.targetText = o.seconds + ' s'; }
-          else { o.reps = byMonth(e.reps, month); o.est = e.est || 45; o.top = topReps(o.reps); }
+          else { o.top = repTarget(e, month); o.per = e.per || ''; o.reps = repText(o.top, o.per); o.est = e.est || 45; }
           return o;
         })
       });
@@ -362,10 +366,10 @@
             b.exercises.forEach(function (ex, xi) {
               var pre = (xi === 0 ? (b.sectionSay && b.section !== lastSection ? (lastSection = b.section, b.sectionSay + '. ') : sectionIntro(b)) + RW + ' ' + r + ' of ' + b.rounds + '. ' : '');
               var base = { name: ex.name, figure: ex.figure, anim: 'figure', instruction: ex.instruction, round: r, rounds: b.rounds, roundWord: RW, logKey: 'r' + r + ':' + ex.name };
-              if (b.strength) { base.progress = ex.progress; base.last = ex.last; base.exKey = ex.exKey; base.top = ex.top; base.strength = true; base.pairSize = b.exercises.length; }
+              if (b.strength) { base.progress = ex.progress; base.last = ex.last; base.exKey = ex.exKey; base.top = ex.top; base.per = ex.per; base.strength = true; base.pairSize = b.exercises.length; }
               if (ex.reps) {
                 base.kind = 'reps'; base.target = ex.reps; base.est = ex.est || 40; base.log = 'reps';
-                base.say = pre + ex.name + '. ' + spoken(ex.reps) + ' reps. ' + (ex.say && r === 1 ? ex.say + ' ' : '') + 'Tap done when finished.';
+                base.say = pre + ex.name + '. ' + (b.strength ? 'Do ' + ex.top + ' reps' + (ex.per ? ' each ' + ex.per : '') : spoken(ex.reps) + ' reps') + '. ' + (ex.say && r === 1 ? ex.say + ' ' : '') + 'Tap done when finished.';
               } else {
                 base.kind = 'timed'; base.log = ex.log || null;
                 base.phases = [
@@ -496,7 +500,7 @@
     if (!s) return 'Finish';
     var bits = [s.name];
     if (s.sets > 1) bits.push('Set ' + s.set + ' of ' + s.sets);
-    if (s.kind === 'reps') bits.push(s.target + ' reps');
+    if (s.kind === 'reps') bits.push(s.strength ? 'Do ' + s.target : s.target + ' reps');
     else if (s.strength && s.log === 'time') bits.push(s.phases[s.phases.length - 1].dur + ' s hold');
     else bits.push(fmt(s.dur));
     return bits.join(' · ');
@@ -557,7 +561,9 @@
       Sound.play('start');
       Voice.say(step.say, true);
       var lg = st.logs[step.logKey];
-      $('repsInput').value = lg && lg.value !== '' && lg.value != null ? lg.value : '';
+      // prefilled with the fixed target (auto-logged on Done); he only taps − if he fell short
+      $('repsInput').value = lg && lg.value !== '' && lg.value != null ? lg.value : (step.top || '');
+      st.repsEdited = false;
       $('rirInput').value = lg && lg.rir !== '' && lg.rir != null ? lg.rir : '';
     } else enterPhase();
   }
@@ -579,10 +585,20 @@
     }
     if (natural) st.completed[step.index] = true;
   }
-  function saveReps(step) {
+  /* done = the set was marked Done: the value is what's in the box (prefilled with the target, or his edit; empty -> target).
+     Leaving without Done (skip / back) only records a number he typed himself, never the auto target. */
+  function saveReps(step, done) {
     var v = $('repsInput').value.trim(), rv = $('rirInput').value.trim();
-    var prev = st.logs[step.logKey];
-    if (v !== '' || !prev) st.logs[step.logKey] = { name: step.name, round: step.round, value: v === '' ? '' : Math.max(0, parseInt(v, 10) || 0), unit: 'reps', exKey: step.exKey, rir: step.strength && rv !== '' ? Math.min(9, Math.max(0, parseInt(rv, 10) || 0)) : '' };
+    var prev = st.logs[step.logKey], rir = step.strength && rv !== '' ? Math.min(9, Math.max(0, parseInt(rv, 10) || 0)) : '', val;
+    if (done || st.repsEdited) val = v === '' ? (done && step.top ? step.top : '') : Math.max(0, parseInt(v, 10) || 0);
+    else if (prev) { prev.rir = rir; return; }
+    else val = '';
+    st.logs[step.logKey] = { name: step.name, round: step.round, value: val, unit: 'reps', exKey: step.exKey, rir: rir, target: step.top || '' };
+  }
+  function bumpReps(d) {
+    var inp = $('repsInput'), n = parseInt(inp.value, 10);
+    if (isNaN(n)) n = cur() && cur().top || 0;
+    inp.value = Math.max(0, Math.min(999, n + d)); st.repsEdited = true;
   }
   function completeStep() {
     var step = cur();
@@ -653,14 +669,15 @@
     Track.complete();
   }
 
-  /* strength: a move goes up its ladder when every set reached the top of the range (and RIR, if logged, was 1+) */
+  /* strength: a move goes up its ladder when every set hit the target AND RIR 1+ was logged on every set. Reps auto-fill with the
+     target, so hitting it alone isn't proof the move got easy; the RIR he types (reps left in the tank) is the 'move up' signal. */
   function ladderBumps() {
     var S = SESSIONS[st.key], out = [], seen = {};
     st.steps.forEach(function (s) {
       if (!s.strength || s.kind !== 'reps' || seen[s.exKey]) return;
       seen[s.exKey] = true;
       var sets = st.steps.filter(function (x) { return x.exKey === s.exKey && x.kind === 'reps'; });
-      var ok = sets.every(function (x) { var lg = st.logs[x.logKey]; return lg && lg.value !== '' && lg.value >= x.top && (lg.rir === '' || lg.rir == null || lg.rir >= 1); });
+      var ok = sets.every(function (x) { var lg = st.logs[x.logKey]; return lg && lg.value !== '' && lg.value >= x.top && lg.rir !== '' && lg.rir != null && lg.rir >= 1; });
       if (!ok) return;
       S.pairs.forEach(function (pr) { pr.ex.forEach(function (e) {
         if (e.id !== s.exKey) return;
@@ -701,7 +718,7 @@
     if (ph && ph.reps) bits.push((ph.repWord || 'Rep') + ' ' + ph.rep + ' of ' + ph.reps);
     else if (step.sets && ph && ph.type === 'ready') { var rr = step.phases[1] && step.phases[1].reps; if (rr) bits.push(rr + ' reps'); }
     if (ph && ph.side) bits.push(ph.side === 'left' ? 'Left side' : 'Right side');
-    if (step.kind === 'reps') bits.push('Target ' + step.target);
+    if (step.kind === 'reps') bits.push((step.strength ? 'Do ' : 'Target ') + step.target);
     if (step.prompt) bits.push('Prompt ' + step.prompt + ' of ' + step.prompts);
     if (step.settle) bits.push('Eyes off the screen');
     if (step.isRest && !step.isTransition && step.round) bits.push((step.roundWord || 'Round') + ' ' + step.round + ' of ' + step.rounds);
@@ -1014,7 +1031,7 @@
       }
       list.appendChild(li);
     });
-    var tipTxt = S.strength ? MONTH_NOTES[st.month || monthKeyNow()] + ' Rest 60–90 s after each set of a pair; log reps (RIR = reps you had left, optional).' : S.tip;
+    var tipTxt = S.strength ? MONTH_NOTES[st.month || monthKeyNow()] + ' Rest 60–90 s after each set of a pair. Each set has one target (Do 12): tap Done and it logs the target; tap − first if you fell short. RIR = reps you had left (optional).' : S.tip;
     $('ovTip').hidden = !tipTxt;
     if (tipTxt) $('ovTip').textContent = tipTxt;
     $('btnStart').hidden = !!S.noPlay;
@@ -1145,7 +1162,7 @@
     $('dTime').textContent = S.title + ' · ' + fmt(st.realSec) + ' total' + (sr ? ' · 🔥 ' + sr.count + '-day streak' : '');
     var lr = S.levelByDone ? st.levelRes : null, ex = $('dExtra');
     ex.hidden = !lr && !(S.strength);
-    if (S.strength) ex.textContent = (st.short ? 'Short day · ' : '') + (st.bumped && st.bumped.length ? '⬆ Move up next time: ' + st.bumped.join(', ') : 'Keep the same moves next time; move up when every set hits the top of the range.');
+    if (S.strength) ex.textContent = (st.short ? 'Short day · ' : '') + (st.bumped && st.bumped.length ? '⬆ Move up next time: ' + st.bumped.join(', ') : 'Keep the same moves next time; move up when every set hits the target with RIR 1+ logged.');
     if (lr) {
       var line = 'Workout #' + lr.count + ' · Level ' + lr.played;
       if (lr.after > lr.before) line += ' · 🎉 Level up! Next time: Level ' + lr.after + ' (~' + Math.round(build(st.key, lr.after).total / 60) + ' min)';
@@ -1174,7 +1191,7 @@
         inp.addEventListener('input', function () {
           var v = inp.value.trim();
           var old = st.logs[s.logKey] || {};
-          st.logs[s.logKey] = { name: s.name, round: s.round, value: v === '' ? '' : Math.max(0, parseInt(v, 10) || 0), unit: s.log === 'time' ? 's' : 'reps', exKey: s.exKey, rir: old.rir == null ? '' : old.rir };
+          st.logs[s.logKey] = { name: s.name, round: s.round, value: v === '' ? '' : Math.max(0, parseInt(v, 10) || 0), unit: s.log === 'time' ? 's' : 'reps', exKey: s.exKey, rir: old.rir == null ? '' : old.rir, target: s.top || '' };
           updateSummary();
         });
         var unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = s.log === 'time' ? 'sec' : 'reps';
@@ -1184,7 +1201,7 @@
           ri.setAttribute('aria-label', 'RIR for ' + s.name);
           var l0 = st.logs[s.logKey]; ri.value = l0 && l0.rir !== '' && l0.rir != null ? l0.rir : '';
           ri.addEventListener('input', function () {
-            var o = st.logs[s.logKey] || { name: s.name, round: s.round, value: '', unit: 'reps', exKey: s.exKey };
+            var o = st.logs[s.logKey] || { name: s.name, round: s.round, value: '', unit: 'reps', exKey: s.exKey, target: s.top || '' };
             var rv = ri.value.trim(); o.rir = rv === '' ? '' : Math.min(9, Math.max(0, parseInt(rv, 10) || 0)); st.logs[s.logKey] = o; updateSummary();
           });
           right.appendChild(ri);
@@ -1260,13 +1277,16 @@
   });
   on('btnDone', 'click', function () {
     var step = cur(); if (!step || step.kind !== 'reps') return;
-    saveReps(step); st.completed[step.index] = true;
+    saveReps(step, true); st.completed[step.index] = true;
     $('repsInput').blur();
     Sound.play('set');
     if (!st.running) resume();
     if (st.i + 1 >= st.steps.length) finish(); else goTo(st.i + 1);
   });
   on('repsInput', 'keydown', function (e) { if (e.key === 'Enter') $('btnDone').click(); });
+  on('repsInput', 'input', function () { st.repsEdited = true; });
+  on('repsMinus', 'click', function () { bumpReps(-1); });
+  on('repsPlus', 'click', function () { bumpReps(1); });
   on('btnSkipGroup', 'click', function () {
     var g = cur().optional, j = st.i;
     while (j < st.steps.length && st.steps[j].optional === g) j++;
@@ -1337,7 +1357,7 @@
       var done = real.filter(function (s) { return st.completed[s.index]; }).length;
       var now = Date.now(), summary = '';
       try { summary = summaryText(); } catch (e) {}
-      var logs = Object.keys(st.logs).map(function (k) { var l = st.logs[k]; return { ex: l.exKey || l.name, name: l.name, round: l.round, value: l.value, unit: l.unit, rir: l.rir }; });
+      var logs = Object.keys(st.logs).map(function (k) { var l = st.logs[k]; var o = { ex: l.exKey || l.name, name: l.name, round: l.round, value: l.value, unit: l.unit, rir: l.rir }; if (l.target) o.target = l.target; return o; });
       var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
       var runId = st.runId || (st.runId = Track.uuid());
       return {

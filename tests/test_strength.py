@@ -31,7 +31,7 @@ async def run_session(page, vals, rir):
         s = await page.evaluate("() => { const s = __coach.st; return s.finished ? null : { kind: s.steps[s.i].kind, log: s.steps[s.i].log, top: s.steps[s.i].top }; }")
         if s is None: break
         if s["kind"] == "reps":
-            await page.fill("#repsInput", str(vals if vals is not None else s["top"]))
+            if vals != "auto": await page.fill("#repsInput", str(vals if vals is not None else s["top"]))
             if rir is not None: await page.fill("#rirInput", str(rir))
             await page.click("#btnDone")
         elif s["log"] == "time":  # let the timed hold run (page is opened with &speed=60)
@@ -101,13 +101,13 @@ async def main():
         await page.goto(BASE + "?s=upper&speed=60"); await page.click("#btnStart")
         await page.wait_for_timeout(200)
         await page.evaluate("() => { const s = __coach.st; while (s.steps[s.i].section === 'Warm-up') document.getElementById('btnFwd').click(); }")
-        st = await page.evaluate("() => { const s = __coach.st.steps[__coach.st.i]; return { name: s.name, kind: s.kind, rir: !rirWrap.hidden, prog: pProg.textContent, instr: pInstr.textContent, target: s.target }; }")
-        check("rep step: target, cue, progression, RIR box", st["kind"] == "reps" and st["target"] == "6–12" and st["rir"] and "First time" in st["prog"] and "Progress:" in st["prog"] and len(st["instr"]) > 20, st)
+        st = await page.evaluate("() => { const s = __coach.st.steps[__coach.st.i]; return { name: s.name, kind: s.kind, rir: !rirWrap.hidden, prog: pProg.textContent, instr: pInstr.textContent, target: s.target, sub: document.getElementById('player').textContent, pre: repsInput.value }; }")
+        check("rep step: target, cue, progression, RIR box", st["kind"] == "reps" and st["target"] == "12" and "Do 12" in st["sub"] and st["pre"] == "12" and st["rir"] and "First time" in st["prog"] and "Progress:" in st["prog"] and len(st["instr"]) > 20, st)
         await run_session(page, 9, 2)
         done = await page.evaluate("() => ({txt: dText.textContent, extra: dExtra.textContent, logs: Object.keys(__coach.st.logs).length})")
         t = done["txt"]
         check("summary: date/session header + time", t.startswith("Upper strength (Mon & Thu) · ") and "\nTime: " in t, t[:80])
-        check("summary: each exercise with sets x reps and RIR", "Incline push-ups: 3 sets × 9 / 9 / 9 reps (target 6–12) · RIR 2/2/2" in t and "Plank: 3 sets × 25 / 25 / 25 s" in t and "Backpack curls: 3 sets × 9 / 9 / 9 reps" in t, t)
+        check("summary: each exercise with sets x reps and RIR", "Incline push-ups: 3 sets × 9 / 9 / 9 reps (target 12) · RIR 2/2/2" in t and "Plank: 3 sets × 25 / 25 / 25 s" in t and "Backpack curls: 3 sets × 9 / 9 / 9 reps" in t, t)
         check("summary: warm-up completion kept", "Warm-up:" in t, t)
         check("no ladder move up when reps below the top", "Keep the same moves" in done["extra"], done["extra"])
         last = await page.evaluate("() => JSON.parse(localStorage.getItem('coach.last.upper'))")
@@ -134,6 +134,30 @@ async def main():
         await page.evaluate("() => { document.querySelectorAll('#ovList .lad-btn')[0].click(); }")
         nm = await page.evaluate("() => __coach.build('upper', 1).steps.find(s => s.strength).name")
         check("'Easier' button steps back down", nm == "Incline push-ups", nm)
+
+        # --- one fixed target, auto-logged on Done (no typing), no ladder move without RIR
+        await page.goto(BASE + "?s=lower"); await page.evaluate("() => localStorage.clear()")
+        tg = await page.evaluate("() => __coach.build('lower', 1).steps.filter(s => s.kind === 'reps').map(s => s.exKey + ':' + s.target)")
+        check("lower fixed targets: squat 12, bridge 12, lunge 10 / leg, rollout 8, leg raise 12",
+              {"squat:12", "bridge:12", "lunge:10 / leg", "rollout:8", "legraise:12"} == set(tg), tg)
+        await page.goto(BASE + "?s=upper"); tu = await page.evaluate("() => [...new Set(__coach.build('upper', 1).steps.filter(s => s.kind === 'reps').map(s => s.exKey + ':' + s.target))]")
+        check("upper fixed targets: push-up 12, row 12, pike 10, curl 12, dip 12", set(tu) == {"pushup:12", "row:12", "pike:10", "curl:12", "dip:12"}, tu)
+        ovd = await page.evaluate("() => [...document.querySelectorAll('#ovList .d')].map(e => e.textContent)")
+        check("overview shows no ranges", not any("–1" in x or "6–" in x or "8–" in x for x in ovd) and any(x.startswith("3 × 12") for x in ovd), ovd[:6])
+        await page.goto(BASE + "?s=lower&speed=60"); await page.click("#btnStart")
+        await run_session(page, "auto", None)
+        ta = await page.evaluate("() => ({t: dText.textContent, extra: dExtra.textContent, vals: Object.values(__coach.st.logs).filter(l => l.unit === 'reps').map(l => l.value + '/' + l.target)})")
+        check("Done without typing logs the target on every set", "Bodyweight squats: 3 sets × 12 / 12 / 12 reps (target 12)" in ta["t"] and "Reverse lunges: 3 sets × 10 / 10 / 10 reps (target 10 / leg)" in ta["t"]
+              and "Lying leg raises: 3 sets × 12 / 12 / 12 reps" in ta["t"] and "Ab-wheel kneeling rollouts: 3 sets × 8 / 8 / 8 reps" in ta["t"] and "–" not in ta["t"].split("Hollow")[0].split("DEC")[1], ta["t"])
+        check("auto-filled targets alone don't move the ladder", "Keep the same moves" in ta["extra"], ta["extra"])
+        # minus button + skipping a set without Done logs nothing for it
+        await page.goto(BASE + "?s=lower&speed=60"); await page.click("#btnStart")
+        await page.evaluate("() => { const s = __coach.st; while (s.steps[s.i].section === 'Warm-up') document.getElementById('btnFwd').click(); }")
+        await page.click("#repsMinus"); await page.click("#repsMinus"); await page.click("#btnDone")
+        await page.evaluate("() => { const s = __coach.st; while (s.steps[s.i].kind !== 'reps') document.getElementById('btnFwd').click(); }")
+        await page.click("#btnFwd")
+        lg = await page.evaluate("() => Object.values(__coach.st.logs).map(l => l.name + '=' + l.value)")
+        check("− lowers the set (12 -> 10); skipping a set without Done doesn't auto-log the target", lg == ["Bodyweight squats=10", "Glute bridges="], lg)
 
         # --- timed exercise logging (hollow hold)
         await page.goto(BASE + "?s=lower"); await page.evaluate("() => localStorage.clear()")
